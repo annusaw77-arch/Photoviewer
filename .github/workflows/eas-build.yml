@@ -1,0 +1,47 @@
+name: Expo EAS Android Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile
+        required: true
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+  push:
+    branches: [ "expo-react-native" ]
+
+permissions:
+  contents: read
+
+jobs:
+  eas-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate EAS configuration
+        run: |
+          node -e "const a=require('./app.json'); if(a.expo.extra.eas.projectId.includes('REPLACE_')) { console.error('Set the EAS project ID in app.json first.'); process.exit(1); }"
+
+      - name: Build on Expo EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Start Android build
+        run: eas build --platform android --profile ${{ inputs.profile || 'preview' }} --non-interactive
