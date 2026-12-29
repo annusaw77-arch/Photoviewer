@@ -235,7 +235,7 @@ export default function App() {
       </Pressable>
     </View>
     <View style={styles.body}>
-      {tab === 'Home' && <FeedScreen posts={posts} refreshing={refreshing} onRefresh={refresh}
+      {tab === 'Home' && <FeedScreen posts={posts} currentId={user.id} refreshing={refreshing} onRefresh={refresh}
         onLike={toggleLike} onComment={setCommentPost} onFollow={follow} onDelete={deletePost} />}
       {tab === 'Search' && <SearchScreen query={query} setQuery={setQuery} results={people}
         onSearch={searchPeople} onFollow={follow} currentId={user.id} />}
@@ -329,7 +329,7 @@ function Field(props: any) {
     <TextInput {...props} placeholder={props.label} placeholderTextColor={C.muted}
       autoCapitalize="none" style={styles.input} /></View>;
 }
-function FeedScreen({ posts, refreshing, onRefresh, onLike, onComment, onFollow, onDelete }: any) {
+function FeedScreen({ posts, currentId, refreshing, onRefresh, onLike, onComment, onFollow, onDelete }: any) {
   return <FlatList data={posts} keyExtractor={(p: Post) => p.id}
     contentContainerStyle={styles.feedList} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.lime} />}
     ListHeaderComponent={<View style={styles.feedHeading}><Text style={styles.sectionTitle}>Your feed</Text><Text style={styles.muted}>Photos and videos from the community</Text></View>}
@@ -337,10 +337,7 @@ function FeedScreen({ posts, refreshing, onRefresh, onLike, onComment, onFollow,
     renderItem={({ item }: { item: Post }) => <View style={styles.postCard}>
       <View style={styles.postHeader}><Avatar label={item.profiles?.username} />
         <View style={{ flex: 1, marginLeft: 11 }}><Text style={styles.username}>@{item.profiles?.username || 'user'}</Text><Text style={styles.tinyMuted}>Community post</Text></View>
-        {item.user_id === supabase.auth.getUser ? null : null}
-        <Pressable onPress={() => item.user_id === (supabase.auth.getSession as any).user?.id ? onDelete(item.id) : onFollow(item.user_id)}>
-          <Text style={styles.lime}>{item.user_id ? '•••' : ''}</Text>
-        </Pressable>
+        {item.user_id === currentId ? <Pressable onPress={() => onDelete(item.id)}><Ionicons name="trash-outline" size={20} color={C.muted} /></Pressable> : <Pressable onPress={() => onFollow(item.user_id)} style={styles.followButton}><Text style={styles.lime}>Follow</Text></Pressable>}
       </View>
       {item.media_type === 'video' ? <VideoPost uri={mediaUrl(item.media_path)} /> :
         <Image source={{ uri: mediaUrl(item.media_path) }} style={styles.postMedia} resizeMode="cover" />}
@@ -354,7 +351,6 @@ function FeedScreen({ posts, refreshing, onRefresh, onLike, onComment, onFollow,
           <Ionicons name="chatbubble-outline" size={21} color={C.muted} />
           <Text style={styles.actionText}>{item.comments?.[0]?.count || 0}</Text>
         </Pressable>
-        {item.user_id === (globalThis as any).__currentUserId && <Pressable onPress={() => onDelete(item.id)}><Ionicons name="trash-outline" size={20} color={C.muted} /></Pressable>}
       </View>
     </View>} />;
 }
