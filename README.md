@@ -1,35 +1,32 @@
-# PhotoSocial (Android)
+# Orbit Chat — Android
 
-A native Java Android photo-sharing starter built with Supabase.
+A native Android chat-app starter built with Kotlin and Jetpack Compose.
 
-## Included
-- Email/password sign-up and sign-in
-- User profile basics (display name and bio)
-- Public photo/video feed
-- Upload images and short videos
-- Like and comment on posts
-- Follow users and search usernames
-- Activity notifications for likes, comments and follows
-- Supabase Row Level Security on application tables
-- Separate public Storage buckets for avatars and post media
+## Current build
 
-## Backend
-Supabase project: `PhotoViewer-Social`
-Region: `ap-south-1`
-The Android app uses the project's publishable key. Never put a Supabase secret/service-role key in an Android app.
+- Kotlin 2.0.21 and Jetpack Compose Material 3
+- Modern conversation inbox with avatars, presence labels and unread counts
+- Search conversations
+- One-to-one conversation screen
+- Send messages in the interactive local demo
+- Message timestamps, day separators and message bubbles
+- Calls-to-action for new chats, attachments and profile
+- Light, clean visual design with a dark navy accent
 
-The database schema and storage policies are provisioned by the project setup. Auth email confirmation can be configured in Supabase Dashboard under Authentication.
+## Run
 
-## Build
+Open this repository in Android Studio or import it into a compatible Android Gradle environment. Use JDK 17 and Android SDK 35, then run:
+
+```bash
+gradle assembleDebug
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
 GitHub Actions builds a debug APK and release AAB on pushes to `main` and manual workflow dispatch.
 
-- Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Release AAB: `app/build/outputs/bundle/release/app-release.aab`
+## Important
 
-The release AAB is unsigned by default. Configure a private upload keystore and GitHub Actions secrets before Play Store release.
+This first milestone is an interactive UI prototype. Messages are held in memory on the device and are not yet delivered to other users. Authentication, server-side conversations, push notifications, media uploads and end-to-end encryption are not connected. Do not treat the sample conversations as real user data.
 
-## Current limitations
-- This is an early functional build, not a production-scale social network.
-- Video playback is delegated to an installed Android video player.
-- Media size limits are enforced in the app; additional server-side moderation, reporting, blocking, pagination, push notifications and privacy controls are future work.
-- Public media URLs are used for community posts. Do not upload sensitive/private media.
+The existing PhotoSocial Java activity has been replaced by the Kotlin activity. The original repository history remains available on the `main` branch.
