@@ -1,30 +1,37 @@
 # Orbit Chat
 
-Kotlin + Jetpack Compose Android chat app.
+Kotlin + Jetpack Compose Android chat app using a separate Supabase project.
 
-## Firebase Realtime Messaging setup (free Spark plan)
+## Backend
 
-The repository includes Firebase Authentication and Realtime Database client support. To activate it:
+- Project: Orbit-Chat
+- Region: South Asia (Mumbai)
+- URL: https://fekljxigumxlgcfyvvex.supabase.co
+- Client key: Supabase publishable key (safe for Android clients; never use a secret/service-role key in the app)
+- Database: PostgreSQL with Row Level Security enabled on every app table.
+- Realtime: Supabase Realtime Postgres Changes on `public.messages`.
 
-1. Open https://console.firebase.google.com/ and create a Firebase project. Keep its plan on **Spark (no-cost)**. Do not upgrade to Blaze or attach billing.
-2. Add an Android app with package name `com.annur.photo_viewer`.
-3. Download `google-services.json` and put it in the repository's `app/` directory (the file must be named exactly `google-services.json`).
-4. In Firebase Authentication > Sign-in method, enable **Email/Password**.
-5. In Build > Realtime Database, create a database. Choose a nearby region and publish the contents of `database.rules.json` from this repository in the Rules tab.
-6. Build the Android app again. The Google Services Gradle plugin is applied automatically when `app/google-services.json` exists.
+## Features in the backend
 
-### Realtime client API
+- Email/password sign-up and sign-in through Supabase Auth.
+- User profiles created automatically after sign-up.
+- One-to-one and group conversation data model.
+- Conversation membership checks for reads.
+- Messages limited to conversation members and sender-owned inserts.
+- Realtime message event publication.
 
-`FirebaseChatRepository` provides email/password account creation and sign-in, sign-out, current-user access, sending messages to `rooms/{roomId}/messages`, and live observation of the latest 100 messages. Use the same room ID on both devices to join the same conversation. Call the listener cleanup function when leaving a chat screen.
+## Free-tier safeguards
 
-The included rules require authentication, permit signed-in users to read room messages, and permit users to create messages only under their own authenticated UID. For a production one-to-one or group chat, add explicit room membership and restrict reads/writes to room members before launch.
+Use the Supabase Free plan only. No paid add-ons, Edge Functions, external APIs, or Firebase dependencies are configured. Free projects may pause after inactivity and usage is subject to Supabase quotas. Monitor the dashboard before scaling.
 
-### Cost and billing
+## Android configuration
 
-This adds Firebase Authentication (email/password) and Realtime Database SDKs only. It does not add Cloud Functions, paid APIs, or billing configuration. Remain on the Spark plan and monitor the Firebase console's quotas and usage.
+The project URL and publishable key are supplied as BuildConfig values in `app/build.gradle`. The publishable key is intended for client apps. Do not add a Supabase secret key or service-role key to this repository.
 
-The Firebase config file is intentionally not committed by this change. Add your own downloaded `google-services.json` to `app/` before running the app against Firebase.
+## Database schema
+
+The `orbit_chat_core_schema` migration creates profiles, conversations, conversation_members, and messages. RLS is enabled on all four tables. The auth trigger creates each user's profile.
 
 ## Build
 
-GitHub Actions builds APK and AAB artifacts.
+GitHub Actions builds a debug APK and release AAB on pushes to `kotlin-chat-app`.
