@@ -1,9 +1,9 @@
 package com.annur.photo_viewer
 
 import io.github.jan.supabase.createSupabaseClient
-import io.github.jan.supabase.gotrue.Auth
-import io.github.jan.supabase.gotrue.auth
-import io.github.jan.supabase.gotrue.providers.builtin.Email
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.realtime.PostgresAction
@@ -53,7 +53,7 @@ class SupabaseChatRepository {
     suspend fun signUp(email: String, password: String, displayName: String) {
         require(email.contains("@")) { "Enter a valid email address." }
         require(password.length >= 8) { "Password must contain at least 8 characters." }
-        client.gotrue.signUpWith(Email) {
+        client.auth.signUpWith(Email) {
             this.email = email.trim()
             this.password = password
             data = buildJsonObject { put("display_name", displayName.trim()) }
@@ -61,13 +61,13 @@ class SupabaseChatRepository {
     }
 
     suspend fun signIn(email: String, password: String) {
-        client.gotrue.signInWith(Email) {
+        client.auth.signInWith(Email) {
             this.email = email.trim()
             this.password = password
         }
     }
 
-    suspend fun signOut() = client.gotrue.signOut()
+    suspend fun signOut() = client.auth.signOut()
 
     suspend fun people(): List<ProfileRecord> {
         val uid = currentUserId() ?: error("Sign in first.")
