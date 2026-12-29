@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "PhotoSocial",
+    "slug": "photoviewer-social",
+    "version": "3.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#101114"
+    },
+    "android": {
+      "package": "com.annur.photo_viewer",
+      "versionCode": 3,
+      "adaptiveIcon": {
+        "backgroundColor": "#101114"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.annur.photo_viewer"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PhotoSocial needs access to your photos so you can share posts.",
+          "cameraPermission": "PhotoSocial needs camera access to take photos."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
+    }
+  }
+}
