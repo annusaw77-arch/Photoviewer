@@ -2,10 +2,7 @@ plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
-}
-
-if (file('google-services.json').exists()) {
-    apply plugin: 'com.google.gms.google-services'
+    id 'org.jetbrains.kotlin.plugin.serialization'
 }
 
 android {
@@ -16,11 +13,16 @@ android {
         applicationId 'com.annur.photo_viewer'
         minSdk 23
         targetSdk 35
-        versionCode 4
-        versionName '1.1.0'
+        versionCode 5
+        versionName '1.2.0'
+        buildConfigField "String", "SUPABASE_URL", '"https://fekljxigumxlgcfyvvex.supabase.co"'
+        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", '"sb_publishable_DnKeiyuBBuZGOY9V6FG_gg_eeJKto0Y"'
     }
 
-    buildFeatures { compose true }
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -37,8 +39,12 @@ dependencies {
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
-    implementation platform('com.google.firebase:firebase-bom:35.3.0')
-    implementation 'com.google.firebase:firebase-auth'
-    implementation 'com.google.firebase:firebase-database'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
+    implementation platform('io.github.jan-tennert.supabase:bom:2.6.1')
+    implementation 'io.github.jan-tennert.supabase:gotrue-kt'
+    implementation 'io.github.jan-tennert.supabase:postgrest-kt'
+    implementation 'io.github.jan-tennert.supabase:realtime-kt'
+    implementation 'io.ktor:ktor-client-android:2.3.12'
     debugImplementation 'androidx.compose.ui:ui-tooling'
 }
