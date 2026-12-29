@@ -41,7 +41,7 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
-    implementation platform('io.github.jan-tennert.supabase:bom:2.6.1')
+    implementation platform('io.github.jan-tennert.supabase:bom:2.6.0')
     implementation 'io.github.jan-tennert.supabase:gotrue-kt'
     implementation 'io.github.jan-tennert.supabase:postgrest-kt'
     implementation 'io.github.jan-tennert.supabase:realtime-kt'
