@@ -235,12 +235,12 @@ export default function App() {
       </Pressable>
     </View>
     <View style={styles.body}>
-      {tab === 'Home' && <FeedScreen posts={posts} currentId={user.id} refreshing={refreshing} onRefresh={refresh}
+      {tab === 'Home' && <FeedScreen posts={posts} currentId={session.user.id} refreshing={refreshing} onRefresh={refresh}
         onLike={toggleLike} onComment={setCommentPost} onFollow={follow} onDelete={deletePost} />}
       {tab === 'Search' && <SearchScreen query={query} setQuery={setQuery} results={people}
         onSearch={searchPeople} onFollow={follow} currentId={user.id} />}
       {tab === 'Alerts' && <AlertsScreen items={notifications} refreshing={refreshing} onRefresh={refresh} />}
-      {tab === 'Me' && <ProfileScreen profile={profile} email={user.email || ''} posts={posts}
+      {tab === 'Me' && <ProfileScreen profile={profile} email={session.user.email || ''} posts={posts}
         stats={stats} fullName={fullName} setFullName={setFullName} bio={bio} setBio={setBio}
         onSave={saveProfile} onSignOut={signOut} refreshing={refreshing} onRefresh={refresh} />}
     </View>
