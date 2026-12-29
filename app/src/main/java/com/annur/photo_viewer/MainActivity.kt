@@ -10,22 +10,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,40 +22,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.launch
 
-private val Ink = Color(0xFF17243A)
-private val Navy = Color(0xFF233B63)
-private val Blue = Color(0xFF4169E1)
-private val Canvas = Color(0xFFF5F7FB)
-private val Muted = Color(0xFF8792A5)
-private val Line = Color(0xFFE9EDF3)
-private val Green = Color(0xFF22B573)
-
-data class ChatMessage(val id: Long, val text: String, val time: String, val mine: Boolean)
-data class ChatThread(
-    val id: Long,
-    val name: String,
-    val initials: String,
-    val color: Color,
-    val preview: String,
-    val time: String,
-    val unread: Int,
-    val online: Boolean,
-    val messages: List<ChatMessage>
-)
+private val OrbitBlue = Color(0xFF4169E1)
+private val OrbitNavy = Color(0xFF17243A)
+private val OrbitCanvas = Color(0xFFF4F6FA)
+private val OrbitMuted = Color(0xFF7E8A9E)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(245, 247, 251)
-        window.navigationBarColor = android.graphics.Color.rgb(245, 247, 251)
-        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+        window.statusBarColor = android.graphics.Color.rgb(244, 246, 250)
+        window.navigationBarColor = android.graphics.Color.rgb(244, 246, 250)
+        window.decorView.systemUiVisibility =
+            android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
             android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent { OrbitChatApp() }
     }
@@ -74,302 +46,367 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun OrbitChatApp() {
-    val threads = remember {
-        mutableStateListOf(
-            ChatThread(1, "Ayesha Khan", "AK", Color(0xFFE8B5A5), "That sounds like a plan!", "9:42 AM", 2, true,
-                listOf(ChatMessage(11, "Hey! Are we still meeting this weekend?", "9:36 AM", false),
-                    ChatMessage(12, "Absolutely. Saturday afternoon works for me.", "9:39 AM", true),
-                    ChatMessage(13, "That sounds like a plan!", "9:42 AM", false))),
-            ChatThread(2, "Design Team", "DT", Color(0xFFB8C8F2), "Omar: Shared the new mockups", "9:18 AM", 4, false,
-                listOf(ChatMessage(21, "Morning team, the latest screens are ready.", "9:10 AM", false),
-                    ChatMessage(22, "Omar: Shared the new mockups", "9:18 AM", false))),
-            ChatThread(3, "Hamza Ali", "HA", Color(0xFFAADCCB), "Voice message", "Yesterday", 0, true,
-                listOf(ChatMessage(31, "Did you get a chance to check the files?", "8:12 PM", false),
-                    ChatMessage(32, "Yes, I will send feedback tonight.", "8:20 PM", true))),
-            ChatThread(4, "Sara Ahmed", "SA", Color(0xFFE9D19D), "See you soon", "Yesterday", 0, false,
-                listOf(ChatMessage(41, "Coffee next week?", "6:04 PM", false),
-                    ChatMessage(42, "See you soon", "6:11 PM", true))),
-            ChatThread(5, "Usman Raza", "UR", Color(0xFFCAB8E8), "Photo", "Mon", 0, false,
-                listOf(ChatMessage(51, "Check out this photo!", "Monday", false)))
-        )
-    }
-    var selected by remember { mutableStateOf<Long?>(null) }
+    val repository = remember { SupabaseChatRepository() }
+    var userId by remember { mutableStateOf<String?>(null) }
+    var selectedChat by remember { mutableStateOf<InboxConversation?>(null) }
+    var conversations by remember { mutableStateOf<List<InboxConversation>>(emptyList()) }
+    var people by remember { mutableStateOf<List<ProfileRecord>>(emptyList()) }
+    var messages by remember { mutableStateOf<List<ChatMessageRecord>>(emptyList()) }
     var tab by remember { mutableStateOf("Chats") }
-    var query by remember { mutableStateOf("") }
-    val current = threads.firstOrNull { it.id == selected }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun loadInbox() {
+        scope.launch {
+            busy = true
+            runCatching { repository.inbox() }
+                .onSuccess { conversations = it }
+                .onFailure { error = it.message ?: "Could not load chats." }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        userId = repository.currentUserId()
+        if (userId != null) {
+            conversations = runCatching { repository.inbox() }.getOrDefault(emptyList())
+        }
+    }
+
+    LaunchedEffect(selectedChat?.id) {
+        val chat = selectedChat ?: return@LaunchedEffect
+        messages = runCatching { repository.messages(chat.id) }.getOrDefault(emptyList())
+        runCatching {
+            repository.observeMessages(chat.id).collect {
+                messages = repository.messages(chat.id)
+                conversations = repository.inbox()
+            }
+        }.onFailure { error = it.message ?: "Realtime connection failed." }
+    }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Blue,
+            primary = OrbitBlue,
             onPrimary = Color.White,
-            background = Canvas,
+            background = OrbitCanvas,
             surface = Color.White,
-            onSurface = Ink,
-            secondary = Green
+            onSurface = OrbitNavy
         )
     ) {
-        Surface(Modifier.fillMaxSize(), color = Canvas) {
-            if (current != null) {
-                ChatScreen(
-                    thread = current,
-                    onBack = { selected = null },
-                    onSend = { value ->
-                        val index = threads.indexOfFirst { it.id == current.id }
-                        if (index >= 0) {
-                            val updated = current.copy(
-                                preview = value,
-                                time = nowTime(),
-                                unread = 0,
-                                messages = current.messages + ChatMessage(
-                                    System.currentTimeMillis(), value, nowTime(), true
-                                )
-                            )
-                            threads[index] = updated
+        Surface(Modifier.fillMaxSize(), color = OrbitCanvas) {
+            when {
+                userId == null -> AuthScreen(
+                    busy = busy,
+                    error = error,
+                    onClearError = { error = null },
+                    onAuth = { email, password, name, createAccount ->
+                        scope.launch {
+                            busy = true
+                            error = null
+                            runCatching {
+                                if (createAccount) repository.signUp(email, password, name)
+                                else repository.signIn(email, password)
+                            }.onSuccess {
+                                userId = repository.currentUserId()
+                                if (userId == null && createAccount) {
+                                    error = "Account created. Check your email to confirm it, then sign in."
+                                } else {
+                                    conversations = repository.inbox()
+                                }
+                            }.onFailure { error = it.message ?: "Authentication failed." }
+                            busy = false
                         }
                     }
                 )
-            } else {
-                Column(Modifier.fillMaxSize()) {
-                    when (tab) {
-                        "Chats" -> {
-                            InboxHeader(onNewChat = {
-                                val id = (threads.maxOfOrNull { it.id } ?: 0L) + 1L
-                                val fresh = ChatThread(id, "New conversation", "NC", Color(0xFFB8C8F2),
-                                    "Start a conversation", nowTime(), 0, true, emptyList())
-                                threads.add(0, fresh)
-                                selected = id
-                            })
-                            SearchBox(query, onQuery = { query = it })
-                            if (query.isBlank()) {
-                                SectionLabel("PINNED")
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                    listOf("Ayesha Khan" to "AK", "Hamza Ali" to "HA", "Sara Ahmed" to "SA", "Usman Raza" to "UR").forEachIndexed { i, pair ->
-                                        val c = listOf(Color(0xFFE8B5A5), Color(0xFFAADCCB), Color(0xFFE9D19D), Color(0xFFCAB8E8))[i]
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable {
-                                            threads.firstOrNull { it.name == pair.first }?.let { selected = it.id }
-                                        }) {
-                                            Avatar(pair.second, c, 54, i < 2)
-                                            Spacer(Modifier.height(7.dp))
-                                            Text(pair.first.substringBefore(" "), fontSize = 12.sp, color = Ink)
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(22.dp))
-                                SectionLabel("ALL MESSAGES")
-                            }
-                            val visible = threads.filter { it.name.contains(query, true) || it.preview.contains(query, true) }
-                            LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
-                                items(visible, key = { it.id }) { thread ->
-                                    ThreadRow(thread) { selected = thread.id }
-                                }
+                selectedChat != null -> ChatRoom(
+                    chat = selectedChat!!,
+                    messages = messages,
+                    myUserId = userId.orEmpty(),
+                    onBack = { selectedChat = null },
+                    onSend = { body ->
+                        scope.launch {
+                            runCatching { repository.sendMessage(selectedChat!!.id, body) }
+                                .onSuccess { messages = repository.messages(selectedChat!!.id) }
+                                .onFailure { error = it.message ?: "Message could not be sent." }
+                        }
+                    }
+                )
+                else -> HomeScreen(
+                    tab = tab,
+                    conversations = conversations,
+                    people = people,
+                    busy = busy,
+                    error = error,
+                    onTab = { next ->
+                        tab = next
+                        if (next == "People") {
+                            scope.launch {
+                                busy = true
+                                runCatching { repository.people() }
+                                    .onSuccess { people = it }
+                                    .onFailure { error = it.message ?: "Could not load people." }
+                                busy = false
                             }
                         }
-                        "Calls" -> EmptyTab("Your calls", "Voice and video calls will appear here.")
-                        "Contacts" -> EmptyTab("Your contacts", "Find people and start a conversation.")
-                        else -> EmptyTab("Your profile", "Your account and app settings.")
-                    }
-                    BottomNavigation(tab) { tab = it }
-                }
+                    },
+                    onRefresh = { loadInbox() },
+                    onOpenChat = { selectedChat = it },
+                    onNewChat = { person ->
+                        scope.launch {
+                            busy = true
+                            runCatching {
+                                val id = repository.startConversation(person.id)
+                                val chat = InboxConversation(id, person.display_name.ifBlank { "Orbit user" }, "Start a conversation", person.id)
+                                conversations = repository.inbox()
+                                selectedChat = chat
+                                tab = "Chats"
+                            }.onFailure { error = it.message ?: "Could not start conversation." }
+                            busy = false
+                        }
+                    },
+                    onSignOut = {
+                        scope.launch {
+                            repository.signOut()
+                            userId = null
+                            conversations = emptyList()
+                            selectedChat = null
+                        }
+                    },
+                    onClearError = { error = null }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun InboxHeader(onNewChat: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 24.dp, bottom = 18.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Good morning", color = Muted, fontSize = 13.sp)
-            Text("Messages", color = Ink, fontSize = 29.sp, fontWeight = FontWeight.Bold)
-        }
-        IconButton(onClick = onNewChat, modifier = Modifier.size(48.dp).clip(CircleShape).background(Navy)) {
-            Icon(Icons.Default.Edit, contentDescription = "New chat", tint = Color.White)
-        }
-    }
-}
+private fun AuthScreen(
+    busy: Boolean,
+    error: String?,
+    onClearError: () -> Unit,
+    onAuth: (String, String, String, Boolean) -> Unit
+) {
+    var createAccount by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
 
-@Composable
-private fun SearchBox(value: String, onQuery: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp))
-            .background(Color.White).padding(horizontal = 15.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 26.dp),
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(Icons.Default.Search, contentDescription = null, tint = Muted)
-        Spacer(Modifier.width(10.dp))
-        BasicTextField(
-            value = value, onValueChange = onQuery, singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 14.sp),
-            modifier = Modifier.weight(1f),
-            decorationBox = { inner ->
-                if (value.isEmpty()) Text("Search messages or people", color = Muted, fontSize = 14.sp)
-                inner()
-            }
+        Box(Modifier.size(62.dp).clip(RoundedCornerShape(20.dp)).background(OrbitBlue), contentAlignment = Alignment.Center) {
+            Text("O", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("Orbit Chat", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = OrbitNavy)
+        Text(if (createAccount) "Create your account to get started." else "Sign in to continue your conversations.", color = OrbitMuted)
+        Spacer(Modifier.height(28.dp))
+        if (createAccount) {
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true)
+            Spacer(Modifier.height(10.dp))
+        }
+        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            password, { password = it }, Modifier.fillMaxWidth(),
+            label = { Text("Password (at least 8 characters)") },
+            visualTransformation = PasswordVisualTransformation(), singleLine = true
         )
-    }
-    Spacer(Modifier.height(22.dp))
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(text, modifier = Modifier.padding(start = 22.dp, bottom = 12.dp),
-        color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-}
-
-@Composable
-private fun Avatar(initials: String, color: Color, size: Int = 52, online: Boolean = false) {
-    Box(Modifier.size(size.dp)) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-            Text(initials, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = (size / 3.2f).sp)
+        if (!error.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Text(error, color = Color(0xFFB3261E), fontSize = 13.sp, modifier = Modifier.clickable(onClick = onClearError))
         }
-        if (online) {
-            Box(Modifier.size(13.dp).align(Alignment.BottomEnd).clip(CircleShape)
-                .background(Green).padding(2.dp).clip(CircleShape).background(Color.White))
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = { onAuth(email, password, name, createAccount) },
+            enabled = !busy && email.isNotBlank() && password.length >= 8 && (!createAccount || name.isNotBlank()),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Text(if (busy) "Please wait…" else if (createAccount) "Create account" else "Sign in")
         }
+        TextButton(onClick = { createAccount = !createAccount; onClearError() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text(if (createAccount) "Already have an account? Sign in" else "New to Orbit Chat? Create account")
+        }
+        Text("Free email and password sign-in", color = OrbitMuted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
 @Composable
-private fun ThreadRow(thread: ChatThread, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Avatar(thread.initials, thread.color, 54, thread.online)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(thread.name, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Spacer(Modifier.height(5.dp))
-            Text(thread.preview, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(thread.time, color = Muted, fontSize = 10.sp)
-            Spacer(Modifier.height(8.dp))
-            if (thread.unread > 0) {
-                Box(Modifier.clip(CircleShape).background(Blue).padding(horizontal = 7.dp, vertical = 3.dp)) {
-                    Text(thread.unread.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+private fun HomeScreen(
+    tab: String,
+    conversations: List<InboxConversation>,
+    people: List<ProfileRecord>,
+    busy: Boolean,
+    error: String?,
+    onTab: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenChat: (InboxConversation) -> Unit,
+    onNewChat: (ProfileRecord) -> Unit,
+    onSignOut: () -> Unit,
+    onClearError: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 14.dp, top = 24.dp, bottom = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("ORBIT CHAT", color = OrbitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(if (tab == "Chats") "Messages" else if (tab == "People") "Find people" else "Your account", color = OrbitNavy, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            }
+            if (tab == "Chats") {
+                IconButton(onClick = { onTab("People") }) {
+                    Icon(Icons.Default.Edit, contentDescription = "New chat", tint = OrbitBlue)
                 }
             } else {
-                Icon(Icons.Default.Check, contentDescription = "Read", tint = Color(0xFF9BA7B8), modifier = Modifier.size(15.dp))
+                IconButton(onClick = onSignOut) { Icon(Icons.Default.Logout, contentDescription = "Sign out", tint = OrbitNavy) }
+            }
+        }
+
+        if (!error.isNullOrBlank()) {
+            Text(error, color = Color(0xFFB3261E), modifier = Modifier.clickable(onClick = onClearError).padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+
+        when (tab) {
+            "Chats" -> {
+                if (conversations.isEmpty() && !busy) {
+                    EmptyState("No conversations yet", "Tap the pencil to find someone and start chatting.")
+                } else {
+                    LazyColumn(contentPadding = PaddingValues(bottom = 18.dp)) {
+                        items(conversations, key = { it.id }) { chat ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onOpenChat(chat) }.padding(horizontal = 20.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AvatarCircle(chat.title)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(chat.title, color = OrbitNavy, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(chat.lastMessage, color = OrbitMuted, fontSize = 13.sp, maxLines = 1)
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFFE8ECF2), modifier = Modifier.padding(start = 88.dp, end = 20.dp))
+                        }
+                    }
+                }
+            }
+            "People" -> {
+                if (people.isEmpty() && !busy) EmptyState("No other users yet", "When someone creates an Orbit Chat account, they will appear here.")
+                LazyColumn(contentPadding = PaddingValues(bottom = 20.dp)) {
+                    items(people, key = { it.id }) { person ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onNewChat(person) }.padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AvatarCircle(person.display_name)
+                            Spacer(Modifier.width(14.dp))
+                            Text(person.display_name.ifBlank { "Orbit user" }, Modifier.weight(1f), color = OrbitNavy, fontWeight = FontWeight.SemiBold)
+                            Text("Message", color = OrbitBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        HorizontalDivider(color = Color(0xFFE8ECF2), modifier = Modifier.padding(start = 88.dp, end = 20.dp))
+                    }
+                }
+            }
+            else -> EmptyState("Orbit Chat account", "Your account is connected to Supabase. Use the sign-out icon to switch accounts.")
+        }
+
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf("Chats", "People", "Profile").forEach { label ->
+                Text(
+                    label,
+                    color = if (tab == label) OrbitBlue else OrbitMuted,
+                    fontWeight = if (tab == label) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onTab(label) }.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
             }
         }
     }
-    HorizontalDivider(color = Line, thickness = 0.7.dp, modifier = Modifier.padding(start = 88.dp, end = 20.dp))
 }
 
 @Composable
-private fun ChatScreen(thread: ChatThread, onBack: () -> Unit, onSend: (String) -> Unit) {
-    var draft by remember(thread.id) { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(Canvas)) {
+private fun ChatRoom(
+    chat: InboxConversation,
+    messages: List<ChatMessageRecord>,
+    myUserId: String,
+    onBack: () -> Unit,
+    onSend: (String) -> Unit
+) {
+    var draft by remember(chat.id) { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(OrbitCanvas)) {
         Row(
             Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Ink) }
-            Avatar(thread.initials, thread.color, 42, thread.online)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(thread.name, fontSize = 15.sp, color = Ink, fontWeight = FontWeight.Bold)
-                Text(if (thread.online) "Active now" else "Last seen recently", fontSize = 11.sp, color = if (thread.online) Green else Muted)
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = OrbitNavy) }
+            AvatarCircle(chat.title)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(chat.title, color = OrbitNavy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Orbit Chat", color = OrbitMuted, fontSize = 11.sp)
             }
-            IconButton(onClick = {}) { Icon(Icons.Default.Call, contentDescription = "Voice call", tint = Navy) }
-            IconButton(onClick = {}) { Icon(Icons.Default.VideoCall, contentDescription = "Video call", tint = Navy) }
-            IconButton(onClick = {}) { Icon(Icons.Default.MoreVert, contentDescription = "More", tint = Ink) }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item { Text("TODAY", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp,
-                    modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-                items(thread.messages, key = { it.id }) { message -> MessageBubble(message) }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(messages, key = { it.id }) { message ->
+                val mine = message.sender_id == myUserId
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+                    Text(
+                        message.body,
+                        color = if (mine) Color.White else OrbitNavy,
+                        modifier = Modifier.widthIn(max = 290.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(if (mine) OrbitNavy else Color.White)
+                            .padding(horizontal = 15.dp, vertical = 11.dp)
+                    )
+                }
             }
         }
         Row(
             Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = {}) { Icon(Icons.Default.AttachFile, contentDescription = "Attach", tint = Muted) }
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(Canvas).padding(horizontal = 15.dp, vertical = 12.dp)) {
-                BasicTextField(
-                    value = draft, onValueChange = { draft = it }, modifier = Modifier.fillMaxWidth(),
-                    textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontSize = 14.sp),
-                    decorationBox = { inner ->
-                        if (draft.isEmpty()) Text("Write a message…", color = Muted, fontSize = 14.sp)
-                        inner()
-                    }
-                )
-            }
-            Spacer(Modifier.width(6.dp))
+            OutlinedTextField(
+                value = draft, onValueChange = { draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Write a message…") },
+                shape = RoundedCornerShape(24.dp),
+                maxLines = 4
+            )
+            Spacer(Modifier.width(8.dp))
             IconButton(
-                onClick = {
-                    val message = draft.trim()
-                    if (message.isNotEmpty()) { onSend(message); draft = "" }
-                },
-                modifier = Modifier.size(46.dp).clip(CircleShape).background(Blue)
-            ) { Icon(Icons.Default.Send, contentDescription = "Send message", tint = Color.White) }
+                onClick = { val value = draft.trim(); if (value.isNotEmpty()) { onSend(value); draft = "" } },
+                modifier = Modifier.size(48.dp).clip(CircleShape).background(OrbitBlue)
+            ) { Icon(Icons.Default.Send, contentDescription = "Send", tint = Color.White) }
         }
     }
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start) {
-        Column(
-            Modifier.widthIn(max = 285.dp).clip(
-                RoundedCornerShape(
-                    topStart = 18.dp, topEnd = 18.dp,
-                    bottomStart = if (message.mine) 18.dp else 5.dp,
-                    bottomEnd = if (message.mine) 5.dp else 18.dp
-                )
-            ).background(if (message.mine) Navy else Color.White).padding(horizontal = 15.dp, vertical = 11.dp)
-        ) {
-            Text(message.text, color = if (message.mine) Color.White else Ink, fontSize = 14.sp, lineHeight = 20.sp)
-            Spacer(Modifier.height(5.dp))
-            Text(message.time, color = if (message.mine) Color(0xFFCAD5E8) else Muted, fontSize = 10.sp,
-                modifier = Modifier.align(Alignment.End))
-        }
+private fun AvatarCircle(name: String) {
+    val initials = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "O" }
+    Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFFDCE5FB)), contentAlignment = Alignment.Center) {
+        Text(initials, color = OrbitNavy, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
-private fun BottomNavigation(selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Color.White).padding(top = 8.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.SpaceAround) {
-        listOf("Chats", "Calls", "Contacts", "Profile").forEach { label ->
-            val active = selected == label
-            Column(Modifier.clickable { onSelect(label) }.padding(horizontal = 13.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                when (label) {
-                    "Chats" -> Icon(Icons.Default.ChatBubbleOutline, contentDescription = label, tint = if (active) Blue else Muted)
-                    "Calls" -> Icon(Icons.Default.Call, contentDescription = label, tint = if (active) Blue else Muted)
-                    "Contacts" -> Icon(Icons.Default.GroupAdd, contentDescription = label, tint = if (active) Blue else Muted)
-                    else -> Icon(Icons.Default.Person, contentDescription = label, tint = if (active) Blue else Muted)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(label, fontSize = 10.sp, color = if (active) Blue else Muted,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-            }
-        }
+private fun EmptyState(title: String, subtitle: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(30.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Spacer(Modifier.height(65.dp))
+        Text(title, color = OrbitNavy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(subtitle, color = OrbitMuted, fontSize = 13.sp)
     }
 }
-
-@Composable
-private fun EmptyTab(title: String, subtitle: String) {
-    Column(Modifier.fillMaxSize().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Default.Settings, contentDescription = null, tint = Blue, modifier = Modifier.size(42.dp))
-        Spacer(Modifier.height(14.dp))
-        Text(title, color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(7.dp))
-        Text(subtitle, color = Muted, fontSize = 14.sp)
-    }
-}
-
-private fun nowTime(): String = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
