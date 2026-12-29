@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Type-check Expo app
+        run: npx tsc --noEmit
+
       - name: Validate EAS configuration
         run: |
           node -e "const a=require('./app.json'); if(a.expo.extra.eas.projectId.includes('REPLACE_')) { console.error('Set the EAS project ID in app.json first.'); process.exit(1); }"
