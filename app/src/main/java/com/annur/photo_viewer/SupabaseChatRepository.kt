@@ -1,7 +1,8 @@
 package com.annur.photo_viewer
 
 import io.github.jan.supabase.createSupabaseClient
-import io.github.jan.supabase.gotrue.gotrue
+import io.github.jan.supabase.gotrue.Auth
+import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.providers.builtin.Email
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
@@ -20,7 +21,7 @@ object OrbitSupabase {
         supabaseUrl = BuildConfig.SUPABASE_URL,
         supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     ) {
-        install(io.github.jan.supabase.gotrue.GoTrue)
+        install(Auth)
         install(io.github.jan.supabase.postgrest.Postgrest)
         install(Realtime)
     }
@@ -47,7 +48,7 @@ data class InboxConversation(
 class SupabaseChatRepository {
     private val client = OrbitSupabase.client
 
-    fun currentUserId(): String? = client.gotrue.currentSessionOrNull()?.user?.id
+    fun currentUserId(): String? = client.auth.currentSessionOrNull()?.user?.id
 
     suspend fun signUp(email: String, password: String, displayName: String) {
         require(email.contains("@")) { "Enter a valid email address." }
@@ -60,13 +61,13 @@ class SupabaseChatRepository {
     }
 
     suspend fun signIn(email: String, password: String) {
-        client.gotrue.loginWith(Email) {
+        client.gotrue.signInWith(Email) {
             this.email = email.trim()
             this.password = password
         }
     }
 
-    suspend fun signOut() = client.gotrue.logout()
+    suspend fun signOut() = client.gotrue.signOut()
 
     suspend fun people(): List<ProfileRecord> {
         val uid = currentUserId() ?: error("Sign in first.")
