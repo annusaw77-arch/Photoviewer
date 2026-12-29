@@ -1,35 +1,37 @@
-# PhotoSocial (Android)
+# Orbit Chat
 
-A native Java Android photo-sharing starter built with Supabase.
-
-## Included
-- Email/password sign-up and sign-in
-- User profile basics (display name and bio)
-- Public photo/video feed
-- Upload images and short videos
-- Like and comment on posts
-- Follow users and search usernames
-- Activity notifications for likes, comments and follows
-- Supabase Row Level Security on application tables
-- Separate public Storage buckets for avatars and post media
+Kotlin + Jetpack Compose Android chat app using a separate Supabase project.
 
 ## Backend
-Supabase project: `PhotoViewer-Social`
-Region: `ap-south-1`
-The Android app uses the project's publishable key. Never put a Supabase secret/service-role key in an Android app.
 
-The database schema and storage policies are provisioned by the project setup. Auth email confirmation can be configured in Supabase Dashboard under Authentication.
+- Project: Orbit-Chat
+- Region: South Asia (Mumbai)
+- URL: https://fekljxigumxlgcfyvvex.supabase.co
+- Client key: Supabase publishable key (safe for Android clients; never use a secret/service-role key in the app)
+- Database: PostgreSQL with Row Level Security enabled on every app table.
+- Realtime: Supabase Realtime Postgres Changes on `public.messages`.
+
+## Features in the backend
+
+- Email/password sign-up and sign-in through Supabase Auth.
+- User profiles created automatically after sign-up.
+- One-to-one and group conversation data model.
+- Conversation membership checks for reads.
+- Messages limited to conversation members and sender-owned inserts.
+- Realtime message event publication.
+
+## Free-tier safeguards
+
+Use the Supabase Free plan only. No paid add-ons, Edge Functions, external APIs, or Firebase dependencies are configured. Free projects may pause after inactivity and usage is subject to Supabase quotas. Monitor the dashboard before scaling.
+
+## Android configuration
+
+The project URL and publishable key are supplied as BuildConfig values in `app/build.gradle`. The publishable key is intended for client apps. Do not add a Supabase secret key or service-role key to this repository.
+
+## Database schema
+
+The `orbit_chat_core_schema` migration creates profiles, conversations, conversation_members, and messages. RLS is enabled on all four tables. The auth trigger creates each user's profile.
 
 ## Build
-GitHub Actions builds a debug APK and release AAB on pushes to `main` and manual workflow dispatch.
 
-- Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Release AAB: `app/build/outputs/bundle/release/app-release.aab`
-
-The release AAB is unsigned by default. Configure a private upload keystore and GitHub Actions secrets before Play Store release.
-
-## Current limitations
-- This is an early functional build, not a production-scale social network.
-- Video playback is delegated to an installed Android video player.
-- Media size limits are enforced in the app; additional server-side moderation, reporting, blocking, pagination, push notifications and privacy controls are future work.
-- Public media URLs are used for community posts. Do not upload sensitive/private media.
+GitHub Actions builds a debug APK and release AAB on pushes to `kotlin-chat-app`.
