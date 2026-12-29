@@ -1,8 +1,8 @@
 package com.annur.photo_viewer
 
 import io.github.jan.supabase.createSupabaseClient
-import io.github.jan.supabase.gotrue.gotrue
-import io.github.jan.supabase.gotrue.providers.builtin.Email
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.realtime.PostgresAction
@@ -20,7 +20,7 @@ object OrbitSupabase {
         supabaseUrl = BuildConfig.SUPABASE_URL,
         supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
     ) {
-        install(io.github.jan.supabase.gotrue.GoTrue)
+        install(io.github.jan.supabase.auth.Auth)
         install(io.github.jan.supabase.postgrest.Postgrest)
         install(Realtime)
     }
@@ -47,12 +47,12 @@ data class InboxConversation(
 class SupabaseChatRepository {
     private val client = OrbitSupabase.client
 
-    fun currentUserId(): String? = client.gotrue.currentSessionOrNull()?.user?.id
+    fun currentUserId(): String? = client.auth.currentSessionOrNull()?.user?.id
 
     suspend fun signUp(email: String, password: String, displayName: String) {
         require(email.contains("@")) { "Enter a valid email address." }
         require(password.length >= 8) { "Password must contain at least 8 characters." }
-        client.gotrue.signUpWith(Email) {
+        client.auth.signUpWith(Email) {
             this.email = email.trim()
             this.password = password
             data = buildJsonObject { put("display_name", displayName.trim()) }
@@ -60,13 +60,13 @@ class SupabaseChatRepository {
     }
 
     suspend fun signIn(email: String, password: String) {
-        client.gotrue.loginWith(Email) {
+        client.auth.loginWith(Email) {
             this.email = email.trim()
             this.password = password
         }
     }
 
-    suspend fun signOut() = client.gotrue.logout()
+    suspend fun signOut() = client.auth.logout()
 
     suspend fun people(): List<ProfileRecord> {
         val uid = currentUserId() ?: error("Sign in first.")
