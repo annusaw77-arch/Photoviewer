@@ -43,9 +43,9 @@ public class MainActivity extends Activity {
             token=at;userId=u.optString("id");email=em;JSONObject meta=u.optJSONObject("user_metadata");username=meta==null?un:meta.optString("username",un);
             getSharedPreferences("social",0).edit().putString("token",token).putString("uid",userId).putString("email",email).putString("username",username).apply();runOnUiThread(()->showShell("Home"));
         }catch(Exception e){runOnUiThread(()->toast(err(e)));}});}
-    private void showShell(String page){base("PhotoSocial");LinearLayout nav=new LinearLayout(this);String[] tabs={"Home","Search","Upload","Alerts","Profile"};
+    private void showShell(String page){base("PhotoSocial");LinearLayout nav=new LinearLayout(this);String[] tabs={"Home","Search","Upload","Alerts","Me"};
         for(String x:tabs){Button b=btn(x);b.setTextSize(12);nav.addView(b,new LinearLayout.LayoutParams(0,dp(46),1));b.setOnClickListener(v->{if(x.equals("Upload"))pick();else showShell(x);});}
-        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(48)));switch(page){case "Search":search();break;case "Alerts":alerts();break;case "Profile":profile();break;default:feed();}}
+        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(48)));switch(page){case "Search":search();break;case "Alerts":alerts();break;case "Me":profile();break;default:feed();}}
     private void feed(){add(content,"Your feed",20,white,true);add(content,"Photos and videos from the community",12,muted,false);io.execute(()->{try{JSONArray a=new JSONArray(raw("GET","/rest/v1/posts?select=*,profiles(username),likes(count),comments(count)&order=created_at.desc&limit=40",null));runOnUiThread(()->render(a));}catch(Exception e){runOnUiThread(()->add(content,"Feed error: "+err(e),13,muted,false));}});}
     private void render(JSONArray a){if(a.length()==0){add(content,"No posts yet. Upload the first photo.",15,muted,false);return;}
         for(int i=0;i<a.length();i++){JSONObject p=a.optJSONObject(i);if(p==null)continue;JSONObject prof=p.optJSONObject("profiles");String owner=prof==null?"user":prof.optString("username","user"),id=p.optString("id"),uid=p.optString("user_id"),path=p.optString("media_path"),type=p.optString("media_type");
