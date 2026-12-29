@@ -1,32 +1,30 @@
-# Orbit Chat — Android
+# Orbit Chat
 
-A native Android chat-app starter built with Kotlin and Jetpack Compose.
+Kotlin + Jetpack Compose Android chat app.
 
-## Current build
+## Firebase Realtime Messaging setup (free Spark plan)
 
-- Kotlin 2.0.21 and Jetpack Compose Material 3
-- Modern conversation inbox with avatars, presence labels and unread counts
-- Search conversations
-- One-to-one conversation screen
-- Send messages in the interactive local demo
-- Message timestamps, day separators and message bubbles
-- Calls-to-action for new chats, attachments and profile
-- Light, clean visual design with a dark navy accent
+The repository includes Firebase Authentication and Realtime Database client support. To activate it:
 
-## Run
+1. Open https://console.firebase.google.com/ and create a Firebase project. Keep its plan on **Spark (no-cost)**. Do not upgrade to Blaze or attach billing.
+2. Add an Android app with package name `com.annur.photo_viewer`.
+3. Download `google-services.json` and put it in the repository's `app/` directory (the file must be named exactly `google-services.json`).
+4. In Firebase Authentication > Sign-in method, enable **Email/Password**.
+5. In Build > Realtime Database, create a database. Choose a nearby region and publish the contents of `database.rules.json` from this repository in the Rules tab.
+6. Build the Android app again. The Google Services Gradle plugin is applied automatically when `app/google-services.json` exists.
 
-Open this repository in Android Studio or import it into a compatible Android Gradle environment. Use JDK 17 and Android SDK 35, then run:
+### Realtime client API
 
-```bash
-gradle assembleDebug
-```
+`FirebaseChatRepository` provides email/password account creation and sign-in, sign-out, current-user access, sending messages to `rooms/{roomId}/messages`, and live observation of the latest 100 messages. Use the same room ID on both devices to join the same conversation. Call the listener cleanup function when leaving a chat screen.
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The included rules require authentication, permit signed-in users to read room messages, and permit users to create messages only under their own authenticated UID. For a production one-to-one or group chat, add explicit room membership and restrict reads/writes to room members before launch.
 
-GitHub Actions builds a debug APK and release AAB on pushes to `main` and manual workflow dispatch.
+### Cost and billing
 
-## Important
+This adds Firebase Authentication (email/password) and Realtime Database SDKs only. It does not add Cloud Functions, paid APIs, or billing configuration. Remain on the Spark plan and monitor the Firebase console's quotas and usage.
 
-This first milestone is an interactive UI prototype. Messages are held in memory on the device and are not yet delivered to other users. Authentication, server-side conversations, push notifications, media uploads and end-to-end encryption are not connected. Do not treat the sample conversations as real user data.
+The Firebase config file is intentionally not committed by this change. Add your own downloaded `google-services.json` to `app/` before running the app against Firebase.
 
-The existing PhotoSocial Java activity has been replaced by the Kotlin activity. The original repository history remains available on the `main` branch.
+## Build
+
+GitHub Actions builds APK and AAB artifacts.
