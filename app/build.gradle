@@ -1,16 +1,17 @@
 plugins {
     id 'com.android.application'
 }
-
 android {
     namespace 'com.annur.photo_viewer'
     compileSdk 35
-
     defaultConfig {
         applicationId 'com.annur.photo_viewer'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '2.0'
+        buildConfigField 'String', 'SUPABASE_URL', '"https://hmxyqwvgyxhqbgzknbxi.supabase.co"'
+        buildConfigField 'String', 'SUPABASE_KEY', '"sb_publishable_5D4QkgUpjhFEpfUJ86eENA_39Ikqft2"'
     }
+    buildFeatures { buildConfig true }
 }
